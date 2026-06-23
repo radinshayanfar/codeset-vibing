@@ -8,3 +8,9 @@ dist/
 
 # Local session config (not part of the project); example outputs keep their nested .claude/docs
 /.claude/
+
+# Benchmark repos (codeset-gym / SWE-bench-style task repos) — large, checked out at base commits
+/gym-repos/
+
+# Generated codeset artifacts for the gym repos
+/gym-out/

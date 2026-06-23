@@ -46,6 +46,13 @@ class Commit:
 def all_commits(repo: str, max_commits: int = 4000) -> list[Commit]:
     """Return commits (newest first) with the list of files each touched.
 
+    IMPORTANT — no time-travel: we log from ``HEAD`` only (never ``--all``), so
+    only commits that are ancestors of the currently checked-out commit are
+    mined. For a repo checked out at a base commit (e.g. a SWE-bench task), this
+    guarantees we never see future commits — the fix, later releases, or commits
+    on other branches — which would leak the solution. The revision is passed
+    explicitly so this cannot regress if git's default ever changes.
+
     Layout per record (record separator leads, so the file list that --name-only
     appends stays attached to its own commit):
 
@@ -57,6 +64,7 @@ def all_commits(repo: str, max_commits: int = 4000) -> list[Commit]:
     raw = _git(
         repo,
         "log",
+        "HEAD",  # explicit: only ancestors of the checked-out commit, never --all
         f"--max-count={max_commits}",
         "--date=short",
         "--name-only",
