@@ -1,0 +1,3285 @@
+{
+  "repo": {
+    "one_liner": "Cross-platform keyboard input library providing consistent character and key reading APIs for POSIX and Windows systems.",
+    "architecture": "readchar abstracts platform differences through conditional imports in __init__.py that detect sys.platform and load either POSIX or Windows implementations. Shared ASCII/control character constants live in _base_key.py; platform-specific key codes are defined separately—ANSI escape sequences in _posix_key.py and scan codes in _win_key.py. I/O operations mirror this split: _win_read.py provides Windows implementations of readchar() and readkey() using msvcrt. The key.py module provides backwards-compatibility by re-exporting key constants at module level. The unified public API (readchar, readkey, key, config) re-exported through __init__.py hides all platform details from users.",
+    "key_files": [
+      {
+        "path": "readchar/__init__.py",
+        "role": "Platform detection and conditional imports; unifies and re-exports public API"
+      },
+      {
+        "path": "readchar/_base_key.py",
+        "role": "Shared ASCII and control character constants (CR, LF, ESC, TAB, CTRL_A-Z)"
+      },
+      {
+        "path": "readchar/_posix_key.py",
+        "role": "POSIX keyboard key constants mapped to ANSI escape sequences"
+      },
+      {
+        "path": "readchar/_win_key.py",
+        "role": "Windows keyboard key constants using two-byte scan codes"
+      },
+      {
+        "path": "readchar/_win_read.py",
+        "role": "Windows-specific I/O: readchar() and readkey() functions via msvcrt"
+      },
+      {
+        "path": "readchar/key.py",
+        "role": "Backwards-compatibility shim re-exporting platform-specific key constants"
+      }
+    ],
+    "key_behaviors": [
+      "Read single raw characters from keyboard without blocking or echoing",
+      "Read complete key presses including special keys (arrows, function keys) as platform-specific escape sequences or scan codes",
+      "Map platform escape sequences/scan codes to logical key constants (UP, F1, SHIFT_TAB, etc.)",
+      "Provide identical readchar.readkey() and readchar.readchar() API across Windows and POSIX",
+      "Maintain backwards-compatible access to key constants via readchar.key module",
+      "Handle platform-specific terminal modes and interrupts transparently"
+    ],
+    "commands": [
+      {
+        "purpose": "test",
+        "command": "pytest",
+        "note": "Standard pytest; verify exact target with Makefile"
+      },
+      {
+        "purpose": "test",
+        "command": "make test",
+        "note": "Check Makefile for actual test target"
+      },
+      {
+        "purpose": "lint",
+        "command": "make lint",
+        "note": "If Makefile includes lint target"
+      },
+      {
+        "purpose": "build",
+        "command": "pip install -e .",
+        "note": "Editable install for development"
+      }
+    ],
+    "conventions": [
+      "Platform-specific modules prefixed _posix_/* and _win_/*; shared code in _base_*",
+      "Key constants are exact byte strings for escape sequences or scan codes—byte order is significant",
+      "Platform detection via sys.platform only; no runtime fallbacks",
+      "Public API unified at package level to hide platform differences",
+      "Backwards-compatibility constraint: readchar.key re-exports must not break existing code"
+    ],
+    "gotchas": [
+      "Escape sequence parsing is order-dependent; longer sequences must be checked before shorter prefixes to avoid mismatches",
+      "Platform-specific byte constants are fragile; any change to POSIX sequences or Windows scan codes breaks terminal integrations",
+      "Tests execute differently on Windows vs POSIX; readkey() output and key constants differ per platform—requires platform-specific fixtures",
+      "The key.py backwards-compatibility shim constrains refactoring; moving or renaming key constants risks breaking re-exports and existing imports",
+      "sys.platform branching creates dead code paths on each platform; dead-code analysis tools may need configuration"
+    ],
+    "name": "testrepo"
+  },
+  "files": {
+    "readchar/_base_key.py": {
+      "path": "readchar/_base_key.py",
+      "description": "This file centralizes ASCII and control character constants used throughout the readchar library. It defines common printable characters (LF, CR, SPACE, ESC, TAB) and all 26 CTRL sequences (CTRL_A through CTRL_Z). The file was created as a consolidation point to avoid duplicating these definitions across multiple modules, as evidenced by the 2022 refactoring commit that moved these 'common definitions' here.",
+      "edit_checklist": {
+        "tests_to_run": [
+          "pytest -q tests/linux/test_keys.py",
+          "pytest -q tests/linux/test_readchar.py",
+          "pytest -q tests/linux/test_readkey.py",
+          "pytest -q tests/windows/test_keys.py"
+        ],
+        "data_constants": [
+          "LF: hardcoded as '\\x0a', aliased by CTRL_J",
+          "CR: hardcoded as '\\x0d', aliased by CTRL_M",
+          "TAB: hardcoded as '\\x09', aliased by CTRL_I",
+          "ESC: hardcoded as '\\x1b', used across multiple modules",
+          "CTRL_* constants: each mapped to a specific hex escape, some alias to LF/CR/TAB"
+        ],
+        "warning": "Changing CTRL_I, CTRL_J, or CTRL_M breaks implicit contracts with their aliases (TAB, LF, CR); callers may depend on either form."
+      },
+      "historical_insights": [
+        {
+          "category": "Refactoring",
+          "title": "Consolidation of key definitions",
+          "problem": "Character constants were duplicated across multiple modules",
+          "root_cause": "No centralized location for common ASCII/control character definitions",
+          "solution": "Created _base_key.py to hold all common key definitions in one place",
+          "commits": [
+            "2661999"
+          ],
+          "constructs": [
+            "LF",
+            "CR",
+            "SPACE",
+            "ESC",
+            "TAB",
+            "CTRL_A",
+            "CTRL_C",
+            "CTRL_Z"
+          ]
+        }
+      ],
+      "key_constructs": [
+        {
+          "name": "LF",
+          "kind": "constant",
+          "lineno": 2,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_base_key.py",
+              "lines": [
+                18
+              ]
+            },
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                49
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                17
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                17
+              ]
+            }
+          ],
+          "rationale": "Line feed; aliased as CTRL_J; 4 references indicate heavy use in input processing"
+        },
+        {
+          "name": "CR",
+          "kind": "constant",
+          "lineno": 3,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_base_key.py",
+              "lines": [
+                21
+              ]
+            },
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                56
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                19
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                19
+              ]
+            }
+          ],
+          "rationale": "Carriage return; aliased as CTRL_M; 4 references indicate heavy use"
+        },
+        {
+          "name": "SPACE",
+          "kind": "constant",
+          "lineno": 4,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                21
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                21
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "ESC",
+          "kind": "constant",
+          "lineno": 5,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                22
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                22
+              ]
+            }
+          ],
+          "rationale": "Escape character; 2 references; likely foundational for escape sequence parsing"
+        },
+        {
+          "name": "TAB",
+          "kind": "constant",
+          "lineno": 6,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_base_key.py",
+              "lines": [
+                17
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                23
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                23
+              ]
+            }
+          ],
+          "rationale": "Hardcoded; also accessible as CTRL_I; 3 references across modules"
+        },
+        {
+          "name": "CTRL_A",
+          "kind": "constant",
+          "lineno": 9,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                34
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                34
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_B",
+          "kind": "constant",
+          "lineno": 10,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                35
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                35
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_C",
+          "kind": "constant",
+          "lineno": 11,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_config.py",
+              "lines": [
+                13
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                36
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                6
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                36
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                6
+              ]
+            }
+          ],
+          "rationale": "Most heavily referenced (5 instances); likely critical for interrupt handling"
+        },
+        {
+          "name": "CTRL_D",
+          "kind": "constant",
+          "lineno": 12,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                37
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                37
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_E",
+          "kind": "constant",
+          "lineno": 13,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                38
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                38
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_F",
+          "kind": "constant",
+          "lineno": 14,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                39
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                39
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_G",
+          "kind": "constant",
+          "lineno": 15,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                40
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                40
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_H",
+          "kind": "constant",
+          "lineno": 16,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                41
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                41
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_I",
+          "kind": "constant",
+          "lineno": 17,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                42
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                42
+              ]
+            }
+          ],
+          "rationale": "Aliases TAB; provides dual naming for the tab character"
+        },
+        {
+          "name": "CTRL_J",
+          "kind": "constant",
+          "lineno": 18,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                43
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                43
+              ]
+            }
+          ],
+          "rationale": "Aliases LF; dual representation of line feed"
+        },
+        {
+          "name": "CTRL_K",
+          "kind": "constant",
+          "lineno": 19,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                44
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                44
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_L",
+          "kind": "constant",
+          "lineno": 20,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                45
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                45
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_M",
+          "kind": "constant",
+          "lineno": 21,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                46
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                46
+              ]
+            }
+          ],
+          "rationale": "Aliases CR; dual representation of carriage return"
+        },
+        {
+          "name": "CTRL_N",
+          "kind": "constant",
+          "lineno": 22,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                47
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                47
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_O",
+          "kind": "constant",
+          "lineno": 23,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                48
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                48
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_P",
+          "kind": "constant",
+          "lineno": 24,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                49
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                49
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_Q",
+          "kind": "constant",
+          "lineno": 25,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                50
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                50
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_R",
+          "kind": "constant",
+          "lineno": 26,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                51
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                51
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_S",
+          "kind": "constant",
+          "lineno": 27,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                52
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                52
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_T",
+          "kind": "constant",
+          "lineno": 28,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                53
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                53
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_U",
+          "kind": "constant",
+          "lineno": 29,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                54
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                54
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_V",
+          "kind": "constant",
+          "lineno": 30,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                55
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                55
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_W",
+          "kind": "constant",
+          "lineno": 31,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                56
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                56
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_X",
+          "kind": "constant",
+          "lineno": 32,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                57
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                57
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_Y",
+          "kind": "constant",
+          "lineno": 33,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                58
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                58
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_Z",
+          "kind": "constant",
+          "lineno": 34,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                59
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                59
+              ]
+            }
+          ],
+          "rationale": ""
+        }
+      ],
+      "tests": {
+        "files": [
+          "tests/linux/test_keys.py",
+          "tests/linux/test_readchar.py",
+          "tests/linux/test_readkey.py",
+          "tests/windows/test_keys.py",
+          "tests/windows/test_readchar.py",
+          "tests/windows/test_readkey.py"
+        ],
+        "functions": [
+          "test_CTRL_Characters",
+          "test_KeyboardInterrupt",
+          "test_UnicodeSurrogates",
+          "test_Unicode_Characters",
+          "test_character_length_3_exists",
+          "test_character_length_3_lenght",
+          "test_character_length_4_exists",
+          "test_character_length_4_lenght",
+          "test_character_length_5_exists",
+          "test_character_length_5_lenght",
+          "test_controlCharacters",
+          "test_cursorsKeys",
+          "test_defaultKeysExists",
+          "test_defaultKeysLength",
+          "test_functionKeys",
+          "test_navigationKeys",
+          "test_printableCharacters",
+          "test_singleCharacter",
+          "test_specialKeysExists",
+          "test_specialKeysLength"
+        ]
+      },
+      "related_files": [],
+      "semantic_overview": {
+        "tags": [
+          "keyboard-input",
+          "character-constants",
+          "ascii",
+          "control-characters",
+          "cross-platform",
+          "terminal-io"
+        ],
+        "entities": [
+          "ASCII characters",
+          "control characters",
+          "escape sequences",
+          "keyboard input codes"
+        ],
+        "capabilities": [
+          "Define standard ASCII and control character constants for terminal/keyboard input",
+          "Provide consistent character representation across platform-specific modules",
+          "Establish canonical mappings from character names to hex escape sequences"
+        ]
+      },
+      "pitfalls": [
+        {
+          "description": "Modifying CTRL_I, CTRL_J, or CTRL_M without updating their aliases (TAB, LF, CR)",
+          "consequence": "Inconsistency: code using the character name gets a different value than code using the CTRL name; tests may fail inconsistently",
+          "prevention": "Always update both the alias and the target together; grep for both names when changing"
+        },
+        {
+          "description": "Adding new constants without verifying they don't duplicate escape sequences already defined",
+          "consequence": "Unintended aliasing or masking of existing keys; test failures in key differentiation tests",
+          "prevention": "Check existing hex values before adding; verify uniqueness with grep on hex escapes"
+        }
+      ],
+      "reading_guide": {
+        "start": "CTRL_I, CTRL_J, CTRL_M assignments (lines 17–18, 21)",
+        "key": [
+          "CTRL_I = TAB: understand that control characters can alias printable characters",
+          "CTRL_C: highest reference count; likely signals terminal interrupt handling",
+          "Hex escape pattern (\\x##): all values fit standard ASCII control range"
+        ],
+        "skip": "Individual CTRL_A through CTRL_H and CTRL_K through CTRL_Z constants follow the same hex pattern; understand one to understand all"
+      }
+    },
+    "readchar/_posix_key.py": {
+      "path": "readchar/_posix_key.py",
+      "description": "Defines POSIX-specific keyboard key constants as ANSI escape sequences for the readchar library. Each constant (UP, F1, SHIFT_TAB, etc.) maps a logical key to the exact byte sequence the terminal sends when that key is pressed. This file is the platform contract: correct escape sequences are critical, as wrong values cause key recognition to fail silently. Notably, some keys (SHIFT_TAB, CTRL_ALT_SUPR, ALT_A, CTRL_ALT_A) have zero references in tests but remain in the public API—they are intentionally defined even if not actively used elsewhere.",
+      "edit_checklist": {
+        "tests_to_run": [
+          "pytest -q tests/linux/test_keys.py",
+          "pytest -q tests/linux/test_readchar.py",
+          "pytest -q tests/linux/test_readkey.py",
+          "pytest -q tests/windows/test_keys.py"
+        ],
+        "data_constants": [
+          "BACKSPACE through CTRL_ALT_A: escape sequence values must exactly match POSIX/Linux terminal behavior (e.g., UP = '\\x1b\\x5b\\x41' is the xterm cursor-up sequence)",
+          "ENTER: must remain an alias to LF from _base_key (cannot define inline)",
+          "DELETE: must remain an alias to SUPR (both refer to the delete key)",
+          "Unreferenced keys (SHIFT_TAB, CTRL_ALT_SUPR, ALT_A, CTRL_ALT_A): part of public API; do not remove even if unused in tests"
+        ],
+        "warning": "Escape sequence values are tightly coupled to terminal behavior; even a single byte wrong breaks key recognition, often silently."
+      },
+      "historical_insights": [
+        {
+          "category": "Correctness",
+          "title": "Function key escape sequences were incorrect",
+          "problem": "F5 through F12 had wrong escape sequence values, causing misidentification of those keys on Linux",
+          "root_cause": "Incorrect ANSI escape code mappings for higher function keys",
+          "solution": "Corrected hex values for F5–F12 (commit bb79d67 detailed the fix)",
+          "commits": [
+            "bb79d67"
+          ],
+          "constructs": [
+            "F5",
+            "F6",
+            "F7",
+            "F8",
+            "F9",
+            "F10",
+            "F11",
+            "F12"
+          ]
+        },
+        {
+          "category": "Feature",
+          "title": "SHIFT+TAB key was missing",
+          "problem": "No constant defined for Shift+Tab input, blocking use case (issue #80)",
+          "root_cause": "Initial implementation did not include all modifier combinations",
+          "solution": "Added SHIFT_TAB constant with correct escape sequence",
+          "commits": [
+            "978e98b"
+          ],
+          "constructs": [
+            "SHIFT_TAB"
+          ]
+        },
+        {
+          "category": "Refactoring",
+          "title": "Key aliases were inlined instead of backreferenced",
+          "problem": "Some keys were defined as duplicate escape sequences instead of referencing shared constants",
+          "root_cause": "Copy-paste duplication of values",
+          "solution": "Changed ENTER to alias LF (from _base_key) and DELETE to alias SUPR; reduces maintenance burden",
+          "commits": [
+            "9e2b371"
+          ],
+          "constructs": [
+            "ENTER",
+            "DELETE"
+          ]
+        },
+        {
+          "category": "Architecture",
+          "title": "Platform-specific key modules were separated",
+          "problem": "Single key module attempted to support all platforms",
+          "root_cause": "Different platforms use different escape sequences for the same logical key",
+          "solution": "Created separate _posix_key.py, _win_key.py, etc., one per platform; co-locates platform-specific constants",
+          "commits": [
+            "27a4234"
+          ],
+          "constructs": [
+            "all keys in this file"
+          ]
+        }
+      ],
+      "key_constructs": [
+        {
+          "name": "BACKSPACE",
+          "kind": "constant",
+          "lineno": 5,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                14
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                20
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                20
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "UP",
+          "kind": "constant",
+          "lineno": 8,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                17
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                21
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                21
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "DOWN",
+          "kind": "constant",
+          "lineno": 9,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                18
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                22
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                22
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "LEFT",
+          "kind": "constant",
+          "lineno": 10,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                19
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                23
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                23
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "RIGHT",
+          "kind": "constant",
+          "lineno": 11,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                20
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                24
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                24
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "INSERT",
+          "kind": "constant",
+          "lineno": 14,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                23
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                35
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                35
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "SUPR",
+          "kind": "constant",
+          "lineno": 15,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                50
+              ]
+            },
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                24,
+                57
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                36
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                36
+              ]
+            }
+          ],
+          "rationale": "The delete key; 5 references (highest-used) because DELETE alias depends on it. Changes here propagate to DELETE users."
+        },
+        {
+          "name": "HOME",
+          "kind": "constant",
+          "lineno": 16,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                25
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                37
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                37
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "END",
+          "kind": "constant",
+          "lineno": 17,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                26
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                38
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                38
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "PAGE_UP",
+          "kind": "constant",
+          "lineno": 18,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                27
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                39
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                39
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "PAGE_DOWN",
+          "kind": "constant",
+          "lineno": 19,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                28
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                40
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                40
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F1",
+          "kind": "constant",
+          "lineno": 22,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                31
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                51
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                51
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F2",
+          "kind": "constant",
+          "lineno": 23,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                32
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                52
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                52
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F3",
+          "kind": "constant",
+          "lineno": 24,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                33
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                53
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                53
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F4",
+          "kind": "constant",
+          "lineno": 25,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                34
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                54
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                54
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F5",
+          "kind": "constant",
+          "lineno": 26,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                35
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                55
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                55
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F6",
+          "kind": "constant",
+          "lineno": 27,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                36
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                56
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                56
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F7",
+          "kind": "constant",
+          "lineno": 28,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                37
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                57
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                57
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F8",
+          "kind": "constant",
+          "lineno": 29,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                38
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                58
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                58
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F9",
+          "kind": "constant",
+          "lineno": 30,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                39
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                59
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                59
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F10",
+          "kind": "constant",
+          "lineno": 31,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                40
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                60
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                60
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F11",
+          "kind": "constant",
+          "lineno": 32,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                41
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                61
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                61
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F12",
+          "kind": "constant",
+          "lineno": 33,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                42
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                62
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                62
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "SHIFT_TAB",
+          "kind": "constant",
+          "lineno": 36,
+          "signature": "",
+          "docstring": "",
+          "callers": [],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_ALT_SUPR",
+          "kind": "constant",
+          "lineno": 39,
+          "signature": "",
+          "docstring": "",
+          "callers": [],
+          "rationale": ""
+        },
+        {
+          "name": "ALT_A",
+          "kind": "constant",
+          "lineno": 42,
+          "signature": "",
+          "docstring": "",
+          "callers": [],
+          "rationale": ""
+        },
+        {
+          "name": "CTRL_ALT_A",
+          "kind": "constant",
+          "lineno": 45,
+          "signature": "",
+          "docstring": "",
+          "callers": [],
+          "rationale": ""
+        },
+        {
+          "name": "ENTER",
+          "kind": "constant",
+          "lineno": 49,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                56
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                18
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                18
+              ]
+            }
+          ],
+          "rationale": "Alias to LF (from _base_key). Do not redefine; alias ensures consistency with base module."
+        },
+        {
+          "name": "DELETE",
+          "kind": "constant",
+          "lineno": 50,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                57
+              ]
+            }
+          ],
+          "rationale": "Alias to SUPR. Maintains semantic clarity; two names for the same key."
+        }
+      ],
+      "tests": {
+        "files": [
+          "tests/linux/test_keys.py",
+          "tests/linux/test_readchar.py",
+          "tests/linux/test_readkey.py",
+          "tests/windows/test_keys.py",
+          "tests/windows/test_readchar.py",
+          "tests/windows/test_readkey.py"
+        ],
+        "functions": [
+          "test_CTRL_Characters",
+          "test_KeyboardInterrupt",
+          "test_UnicodeSurrogates",
+          "test_Unicode_Characters",
+          "test_character_length_3_exists",
+          "test_character_length_3_lenght",
+          "test_character_length_4_exists",
+          "test_character_length_4_lenght",
+          "test_character_length_5_exists",
+          "test_character_length_5_lenght",
+          "test_controlCharacters",
+          "test_cursorsKeys",
+          "test_defaultKeysExists",
+          "test_defaultKeysLength",
+          "test_functionKeys",
+          "test_navigationKeys",
+          "test_printableCharacters",
+          "test_singleCharacter",
+          "test_specialKeysExists",
+          "test_specialKeysLength"
+        ]
+      },
+      "related_files": [
+        {
+          "file": "readchar/_win_key.py",
+          "shared_commits": 5,
+          "relation": "Parallel platform-specific module; Windows equivalent defines the same logical keys with different escape sequences (co-changed 5 times)",
+          "check": "If you add, remove, or rename a key here, check whether _win_key.py needs the same logical key for Windows support"
+        },
+        {
+          "file": "readchar/key.py",
+          "shared_commits": 2,
+          "relation": "Public-facing key interface; co-changed 2 times, likely aggregates/exports keys from platform modules",
+          "check": "After adding a new key here, verify it is exported in key.py so callers can access it"
+        }
+      ],
+      "semantic_overview": {
+        "tags": [
+          "terminal",
+          "input",
+          "escape-sequences",
+          "keys",
+          "posix",
+          "platform-specific"
+        ],
+        "entities": [
+          "keyboard keys",
+          "ANSI escape sequences",
+          "key codes",
+          "cursor movement",
+          "function keys",
+          "navigation keys"
+        ],
+        "capabilities": [
+          "Define POSIX/Linux keyboard key constants as escape sequences",
+          "Map logical keys (UP, F1, SHIFT_TAB) to terminal byte sequences",
+          "Provide platform-specific key bindings for cross-platform input library",
+          "Support modifier combinations (SHIFT+, CTRL+ALT+) via escape sequence constants"
+        ]
+      },
+      "pitfalls": [
+        {
+          "description": "Editing an escape sequence value (e.g., changing UP from '\\x1b\\x5b\\x41' to '\\x1b\\x5b\\x42')",
+          "consequence": "Key recognition breaks silently; pressing the physical Up arrow key will not be recognized, or will be misidentified as another key",
+          "prevention": "Verify all changes against xterm/VT100 ANSI escape code tables; test with actual terminal input before committing"
+        },
+        {
+          "description": "Removing SHIFT_TAB, CTRL_ALT_SUPR, ALT_A, or CTRL_ALT_A because they have zero references",
+          "consequence": "Downstream code or user scripts relying on these constants will fail with ImportError; they are part of the public API",
+          "prevention": "Check git blame and search in dependent projects before removing any constant; use deprecation warnings instead"
+        },
+        {
+          "description": "Changing ENTER or DELETE to define values directly instead of aliasing LF/SUPR",
+          "consequence": "Maintenance burden increases; if LF or SUPR is corrected later, the alias will auto-correct but a duplicate won't",
+          "prevention": "Keep ENTER = LF and DELETE = SUPR; do not revert to inline escape sequences"
+        },
+        {
+          "description": "Forgetting to update _win_key.py when adding or modifying a key concept",
+          "consequence": "Windows and POSIX platforms diverge; the same logical key has no mapping on one platform",
+          "prevention": "Check _win_key.py before finalizing any key change; both files co-change 5 times in history, confirming they should stay in sync"
+        }
+      ],
+      "reading_guide": {
+        "start": "UP (the first substantive constant after import). It establishes the escape sequence format ('\\x1b\\x5b\\x41' = ESC [ A) and grouping by key category.",
+        "key": [
+          "UP, DOWN, LEFT, RIGHT: basic orientation; understand the escape pattern here",
+          "F1–F12: observe the two families (F1–F4 use \\x4f, F5–F12 use \\x5b\\x31...\\x7e); this split is a common source of bugs",
+          "ENTER and DELETE aliases: understand why aliasing (not inlining) is correct and reduces maintenance",
+          "Unreferenced keys (SHIFT_TAB, CTRL_ALT_SUPR, ALT_A, CTRL_ALT_A): note they exist without test coverage; they are intentional public API"
+        ],
+        "skip": "The categories (# cursors, # navigation keys, etc.) are organizational only; the structure is self-explanatory and requires no deep study."
+      }
+    },
+    "readchar/key.py": {
+      "path": "readchar/key.py",
+      "description": "This file implements a backwards-compatibility shim that re-exports the `key` submodule's public attributes at the `readchar.key` module level. The actual character constants (BACKSPACE, ENTER, etc.) are defined in platform-specific key modules that were separated during a refactor, but this file maintains the old import path so code like `from readchar.key import BACKSPACE` continues to work. The design uses dynamic `setattr` to avoid hard-coding a list of exports—any changes to the key module's public API are automatically reflected here.",
+      "edit_checklist": {
+        "tests_to_run": [],
+        "data_constants": [
+          "startswith(\"__\") dunder-filter: preserves by always excluding double-underscore attributes"
+        ],
+        "warning": "This file must stay in sync with readchar/__init__.py's key exports (commit 38ec8f4 shows this was a real issue), and any change breaks the backwards-compatible import path `from readchar.key import *`."
+      },
+      "historical_insights": [
+        {
+          "category": "Validation",
+          "title": "Character code corrections for platform-specific keys",
+          "problem": "BACKSPACE was broken on Linux (#65 revert in a7eac79), LF/CR values were swapped (e2d9718), Windows BACKSPACE required update (9b74c49)",
+          "root_cause": "Character constants are platform-specific and subtle—errors not immediately visible",
+          "solution": "Committed fixes directly to the key module constants and ensured this re-export mechanism transfers the corrected values",
+          "commits": [
+            "a7eac79",
+            "e2d9718",
+            "9b74c49"
+          ],
+          "constructs": []
+        },
+        {
+          "category": "API",
+          "title": "Maintaining backwards compatibility after key module separation",
+          "problem": "Key modules were split into platform-specific variants (27a4234), but old code imports from `readchar.key` directly",
+          "root_cause": "Refactor to support per-platform key definitions required a new structure",
+          "solution": "Created this re-export shim (77c1ac5), then fixed it to reflect what __init__.py exports (38ec8f4)",
+          "commits": [
+            "77c1ac5",
+            "27a4234",
+            "38ec8f4"
+          ],
+          "constructs": []
+        }
+      ],
+      "key_constructs": [],
+      "tests": {},
+      "related_files": [
+        {
+          "file": "readchar/__init__.py",
+          "shared_commits": 10,
+          "relation": "Must stay in sync—commit 38ec8f4 fixed divergence; __init__.py's key exports are what this file must mirror",
+          "check": "Verify that `readchar.key.BACKSPACE` and `readchar.BACKSPACE` (or however __init__.py imports it) resolve to the same object"
+        },
+        {
+          "file": "readchar/readchar.py",
+          "shared_commits": 6,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "tests/unit/test_readkey.py",
+          "shared_commits": 5,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": ".pre-commit-config.yaml",
+          "shared_commits": 3,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "setup.py",
+          "shared_commits": 3,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "readchar/readchar_linux.py",
+          "shared_commits": 3,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "readchar/_posix_key.py",
+          "shared_commits": 2,
+          "relation": "Defines character constants for Linux/POSIX; re-exported here; has had BACKSPACE and LF/CR fixes",
+          "check": "If key module structure changes, verify dynamic re-export still works; test BACKSPACE on Linux"
+        },
+        {
+          "file": "readchar/_win_key.py",
+          "shared_commits": 2,
+          "relation": "Defines character constants for Windows; re-exported here; Windows BACKSPACE was updated in 9b74c49",
+          "check": "If key constants change, test BACKSPACE on Windows matches expectations"
+        }
+      ],
+      "semantic_overview": {
+        "tags": [
+          "backwards-compatibility",
+          "re-export",
+          "key-constants",
+          "platform-specific",
+          "shim"
+        ],
+        "entities": [
+          "key submodule",
+          "character constants",
+          "platform-specific implementations"
+        ],
+        "capabilities": [
+          "re-export key submodule attributes to maintain old import paths",
+          "filter dunder attributes to keep public API clean",
+          "automatically propagate key module changes to backwards-compatible location"
+        ]
+      },
+      "pitfalls": [
+        {
+          "description": "Editing this file to hard-code exports instead of using dynamic `setattr`",
+          "consequence": "New constants added to the key module are silently missing from the public API; maintenance burden grows as constants change",
+          "prevention": "Keep the loop-based re-export pattern; add tests verifying `from readchar.key import *` exposes all expected constants"
+        },
+        {
+          "description": "Forgetting that character constants here are platform-specific and have had subtle bugs (LF/CR swap, BACKSPACE values)",
+          "consequence": "Changes to the key module propagate silently; platform-specific breakage may not appear in tests on one OS",
+          "prevention": "Test any key module changes across Linux, Windows, and macOS; verify BACKSPACE, ENTER, LF, CR match expected values"
+        },
+        {
+          "description": "Allowing this file to drift out of sync with readchar/__init__.py's key exports",
+          "consequence": "Users get different symbols depending on whether they import from `readchar` or `readchar.key`, breaking backwards compatibility",
+          "prevention": "Ensure __init__.py and this file both use the same import mechanism; consider if __init__.py should import from this shim instead"
+        }
+      ],
+      "reading_guide": {
+        "start": "The top comment—explains this exists only for backwards compatibility",
+        "key": [
+          "from . import key as __key: shows what module is being re-exported",
+          "if not __k.startswith(\"__\"): filters to public API only",
+          "setattr(sys.modules[__name__], __k, __v): rewrites the current module's namespace to mirror the key module"
+        ],
+        "skip": "Loop variable names (__k, __v) are standard artifacts"
+      }
+    },
+    "readchar/_win_read.py": {
+      "path": "readchar/_win_read.py",
+      "description": "This file implements Windows-specific character and key input reading using the msvcrt API. It exports two functions: readchar() for raw single-character input, and readkey() for processed keypresses with special escape sequence and interrupt handling.\n\nThe code respects critical Windows console API constraints: escape sequences are prefixed with \\x00 or \\xe0 (which must remain in the output to prevent duplication in the key module), and Unicode surrogate characters (\\uD800–\\uDFFF) must be read as pairs and recombined via UTF-16 round-trip encoding to handle emoji and full-width characters correctly.",
+      "edit_checklist": {
+        "tests_to_run": [],
+        "data_constants": [
+          "config.INTERRUPT_KEYS: imported constant defining which input characters trigger KeyboardInterrupt",
+          "Escape sequence prefix values: '\\x00' and '\\xe0' must be preserved in readkey() output",
+          "Unicode surrogate range literals: '\\uD800' and '\\uDFFF' mark the boundaries for surrogate detection"
+        ],
+        "warning": "Surrogate pair re-encoding via UTF-16 is non-obvious but essential for correct emoji/full-width character handling; breaking it silently corrupts input."
+      },
+      "historical_insights": [
+        {
+          "category": "Unicode",
+          "title": "Emoji and full-width character input corruption",
+          "problem": "UnicodeEncodeError on emoji input; OSError in tests; python-inquirer full-width characters broken",
+          "root_cause": "Missing Unicode surrogate pair detection and recombination logic in readkey()",
+          "solution": "Added surrogate range detection (\\uD800–\\uDFFF), multi-character read, and UTF-16 encode/decode round-trip to recombine pairs into single character",
+          "commits": [
+            "d1d903d"
+          ],
+          "constructs": [
+            "readkey"
+          ]
+        },
+        {
+          "category": "Config",
+          "title": "Hardcoded interrupt key detection",
+          "problem": "Ctrl+C handling was inflexible; could not be configured per application",
+          "root_cause": "Interrupt keys directly embedded in readkey() logic instead of being configurable",
+          "solution": "Extracted to config.INTERRUPT_KEYS, allowing external configuration",
+          "commits": [
+            "11c10b8"
+          ],
+          "constructs": [
+            "readkey"
+          ]
+        },
+        {
+          "category": "API",
+          "title": "Windows readkey() escape sequence handling incomplete",
+          "problem": "Escaped keys (function keys, arrows) not read correctly on Windows",
+          "root_cause": "Missing detection of Windows MSVCrt escape sequence markers (\\x00, \\xe0)",
+          "solution": "Added detection of escape sequence prefixes and multi-character read logic matching MSVCrt documentation",
+          "commits": [
+            "b37e315",
+            "039540c"
+          ],
+          "constructs": [
+            "readkey"
+          ]
+        }
+      ],
+      "key_constructs": [
+        {
+          "name": "readchar",
+          "kind": "function",
+          "lineno": 6,
+          "signature": "readchar()",
+          "docstring": "Reads a single utf8-character from the input stream.\nBlocks until a character is available.",
+          "callers": [
+            {
+              "file": "readchar/_posix_read.py",
+              "lines": [
+                34,
+                42,
+                46,
+                50,
+                54
+              ]
+            },
+            {
+              "file": "readchar/_win_read.py",
+              "lines": [
+                19,
+                30,
+                35
+              ]
+            },
+            {
+              "file": "tests/linux/test_import.py",
+              "lines": [
+                5,
+                9,
+                13,
+                14
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                11,
+                28,
+                64
+              ]
+            },
+            {
+              "file": "tests/windows/test_import.py",
+              "lines": [
+                5,
+                9,
+                13,
+                14
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                11,
+                28,
+                64,
+                79
+              ]
+            }
+          ],
+          "rationale": "Thin wrapper around msvcrt.getwch(). Must return exactly one character and block until input available. Foundation for readkey(); callers expect single-character input with no processing."
+        },
+        {
+          "name": "readkey",
+          "kind": "function",
+          "lineno": 14,
+          "signature": "readkey()",
+          "docstring": "Reads the next keypress. If an escaped key is pressed, the full\nsequence is read and returned as noted in `_win_key.py`.",
+          "callers": [
+            {
+              "file": "tests/linux/test_import.py",
+              "lines": [
+                9
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                10,
+                15,
+                29,
+                45,
+                67
+              ]
+            },
+            {
+              "file": "tests/manual-test.py",
+              "lines": [
+                12
+              ]
+            },
+            {
+              "file": "tests/windows/test_import.py",
+              "lines": [
+                9
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                10,
+                15,
+                29,
+                45,
+                67,
+                86
+              ]
+            }
+          ],
+          "rationale": "Primary API function. Handles escape sequences (\\x00, \\xe0 prefixes), unicode surrogates, and interrupt key detection. Returns normalized key sequences; downstream code depends on escape sequence prefix preservation and surrogate recombination correctness."
+        }
+      ],
+      "tests": {},
+      "related_files": [
+        {
+          "file": "readchar/_posix_read.py",
+          "shared_commits": 3,
+          "relation": "Parallel POSIX implementation; 3 shared commits suggest similar features/fixes (unicode support, interrupt config)",
+          "check": "If you modify escape sequence handling or interrupt detection, verify _posix_read.py has equivalent logic and behavior"
+        },
+        {
+          "file": "readchar/__init__.py",
+          "shared_commits": 2,
+          "relation": "Platform-agnostic module interface; imports readchar() and readkey() by name",
+          "check": "Do not change function signatures or names; __init__.py imports these directly for public API"
+        }
+      ],
+      "semantic_overview": {
+        "tags": [
+          "windows",
+          "input",
+          "unicode",
+          "escape-sequences",
+          "keyboard",
+          "interrupt"
+        ],
+        "entities": [
+          "msvcrt API",
+          "character input",
+          "keypress events",
+          "escape sequences",
+          "unicode surrogates",
+          "interrupt keys"
+        ],
+        "capabilities": [
+          "read single characters from Windows console via msvcrt.getwch()",
+          "detect and preserve escaped key sequences with correct prefixes intact",
+          "transparently handle unicode surrogate pairs for emoji and full-width character input",
+          "raise KeyboardInterrupt on configured interrupt keys"
+        ]
+      },
+      "pitfalls": [
+        {
+          "description": "Removing the '\\x00' prefix concatenation in readkey() escape handling (line ~28)",
+          "consequence": "Escape sequences lose their prefix marker; downstream key module sees duplicates instead of unique normalized sequences",
+          "prevention": "The code comment explicitly states 'we always return the 0x00 prefix, this avoids duplications in the key module' — preserve it"
+        },
+        {
+          "description": "Simplifying surrogate handling by removing the UTF-16 round-trip encoding (lines ~31–35)",
+          "consequence": "Emoji and full-width characters silently corrupt; surrogates treated as pairs again on next input",
+          "prevention": "Keep the entire surrogate detection and recombination block; the encode/decode cycle prevents double-processing"
+        },
+        {
+          "description": "Changing readkey() to skip config.INTERRUPT_KEYS check or handle it elsewhere",
+          "consequence": "Ctrl+C and other interrupt keys no longer raise KeyboardInterrupt; application loses interrupt capability",
+          "prevention": "The interrupt check must stay in readkey() before any other processing; it's the expected behavior per commit history"
+        }
+      ],
+      "reading_guide": {
+        "start": "readkey function",
+        "key": [
+          "readkey: contains three sequential logic blocks—interrupt detection, escape sequence handling, and surrogate recombination; this is where all the platform-specific complexity lives",
+          "readchar: simple msvcrt wrapper; read first to understand the foundation"
+        ],
+        "skip": ""
+      }
+    },
+    "readchar/_win_key.py": {
+      "path": "readchar/_win_key.py",
+      "description": "readchar/_win_key.py defines Windows-specific keyboard key constants using two-byte scan codes. It imports from _base_key (providing CR for the ENTER alias) and maps Windows scan code bytes to readchar key variables for cursors, navigation, and function keys. The file enforces aliasing (ENTER = CR, DELETE = SUPR) to avoid duplication and documents known gaps (ALT/CTRL combinations) via comments. Every constant is exported for use across the codebase; architectural consistency with the parallel POSIX module is maintained via shared commits.",
+      "edit_checklist": {
+        "tests_to_run": [],
+        "data_constants": [
+          "BACKSPACE: single-byte constant (\\x08), unlike extended keys",
+          "UP/DOWN/LEFT/RIGHT: two-byte cursor navigation scan codes",
+          "Navigation keys (INSERT/SUPR/HOME/END/PAGE_UP/PAGE_DOWN): two-byte scan codes",
+          "F1-F12: function key codes; F11/F12 marked as 'only in second source' per MSDN",
+          "ESC_2/ENTER_2: defined but unused (0 refs); unknown public API status",
+          "ENTER: alias to CR (imported from _base_key, must exist for resolution)",
+          "DELETE: alias to SUPR (added 2022-08-13; DELETE and SUPR must stay synchronized)"
+        ],
+        "warning": "ESC_2 and ENTER_2 are unused in the measured codebase but may be part of the public API—removing them risks breaking external code without an audit of the full surface."
+      },
+      "historical_insights": [
+        {
+          "category": "Architecture",
+          "title": "Refactoring common definitions to _base_key module",
+          "problem": "Key constants were duplicated across platform-specific modules (_win_key, _posix_key)",
+          "root_cause": "Each platform module defined identical constants (e.g., CR) before centralization",
+          "solution": "Common definitions moved to _base_key; _win_key now imports with * and adds Windows-specific entries",
+          "commits": [
+            "2661999"
+          ],
+          "constructs": [
+            "CR (via _base_key import)"
+          ]
+        },
+        {
+          "category": "API Design",
+          "title": "DELETE alias added for user-facing ergonomics",
+          "problem": "SUPR (technical Windows name) was the only constant for the delete key",
+          "root_cause": "Naming mismatch between Windows scan code terminology and user expectations",
+          "solution": "Added DELETE = SUPR alias to improve API usability",
+          "commits": [
+            "10a7998"
+          ],
+          "constructs": [
+            "DELETE",
+            "SUPR"
+          ]
+        },
+        {
+          "category": "Quality",
+          "title": "Spelling corrections throughout key modules",
+          "problem": "Typos in code and comments",
+          "root_cause": "Initial implementation with spelling errors",
+          "solution": "Spelling mistakes corrected",
+          "commits": [
+            "2f95841"
+          ],
+          "constructs": [
+            "(documentation/comment strings)"
+          ]
+        }
+      ],
+      "key_constructs": [
+        {
+          "name": "BACKSPACE",
+          "kind": "constant",
+          "lineno": 14,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                5
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                20
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                20
+              ]
+            }
+          ],
+          "rationale": "Single-byte constant (\\x08); used in 3 files; distinct from two-byte extended keys"
+        },
+        {
+          "name": "UP",
+          "kind": "constant",
+          "lineno": 17,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                8
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                21
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                21
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "DOWN",
+          "kind": "constant",
+          "lineno": 18,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                9
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                22
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                22
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "LEFT",
+          "kind": "constant",
+          "lineno": 19,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                10
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                23
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                23
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "RIGHT",
+          "kind": "constant",
+          "lineno": 20,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                11
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                24
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                24
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "INSERT",
+          "kind": "constant",
+          "lineno": 23,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                14
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                35
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                35
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "SUPR",
+          "kind": "constant",
+          "lineno": 24,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                15,
+                50
+              ]
+            },
+            {
+              "file": "readchar/_win_key.py",
+              "lines": [
+                57
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                36
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                36
+              ]
+            }
+          ],
+          "rationale": "Highest-usage constant (5 refs, 4 files); any change impacts multiple files; aliased by DELETE"
+        },
+        {
+          "name": "HOME",
+          "kind": "constant",
+          "lineno": 25,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                16
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                37
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                37
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "END",
+          "kind": "constant",
+          "lineno": 26,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                17
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                38
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                38
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "PAGE_UP",
+          "kind": "constant",
+          "lineno": 27,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                18
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                39
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                39
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "PAGE_DOWN",
+          "kind": "constant",
+          "lineno": 28,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                19
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                40
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                40
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F1",
+          "kind": "constant",
+          "lineno": 31,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                22
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                51
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                51
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F2",
+          "kind": "constant",
+          "lineno": 32,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                23
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                52
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                52
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F3",
+          "kind": "constant",
+          "lineno": 33,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                24
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                53
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                53
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F4",
+          "kind": "constant",
+          "lineno": 34,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                25
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                54
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                54
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F5",
+          "kind": "constant",
+          "lineno": 35,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                26
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                55
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                55
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F6",
+          "kind": "constant",
+          "lineno": 36,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                27
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                56
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                56
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F7",
+          "kind": "constant",
+          "lineno": 37,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                28
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                57
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                57
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F8",
+          "kind": "constant",
+          "lineno": 38,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                29
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                58
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                58
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F9",
+          "kind": "constant",
+          "lineno": 39,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                30
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                59
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                59
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F10",
+          "kind": "constant",
+          "lineno": 40,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                31
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                60
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                60
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F11",
+          "kind": "constant",
+          "lineno": 41,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                32
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                61
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                61
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "F12",
+          "kind": "constant",
+          "lineno": 42,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                33
+              ]
+            },
+            {
+              "file": "tests/linux/test_readkey.py",
+              "lines": [
+                62
+              ]
+            },
+            {
+              "file": "tests/windows/test_readkey.py",
+              "lines": [
+                62
+              ]
+            }
+          ],
+          "rationale": ""
+        },
+        {
+          "name": "ESC_2",
+          "kind": "constant",
+          "lineno": 45,
+          "signature": "",
+          "docstring": "",
+          "callers": [],
+          "rationale": ""
+        },
+        {
+          "name": "ENTER_2",
+          "kind": "constant",
+          "lineno": 46,
+          "signature": "",
+          "docstring": "",
+          "callers": [],
+          "rationale": ""
+        },
+        {
+          "name": "ENTER",
+          "kind": "constant",
+          "lineno": 56,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                49
+              ]
+            },
+            {
+              "file": "tests/linux/test_readchar.py",
+              "lines": [
+                18
+              ]
+            },
+            {
+              "file": "tests/windows/test_readchar.py",
+              "lines": [
+                18
+              ]
+            }
+          ],
+          "rationale": "Alias to CR (imported from _base_key); if CR changes or import breaks, ENTER fails"
+        },
+        {
+          "name": "DELETE",
+          "kind": "constant",
+          "lineno": 57,
+          "signature": "",
+          "docstring": "",
+          "callers": [
+            {
+              "file": "readchar/_posix_key.py",
+              "lines": [
+                50
+              ]
+            }
+          ],
+          "rationale": "User-facing alias for SUPR (added 2022-08-13); low usage (1 ref) but part of public API"
+        }
+      ],
+      "tests": {},
+      "related_files": [
+        {
+          "file": "readchar/_posix_key.py",
+          "shared_commits": 5,
+          "relation": "Parallel platform-specific module with 5 shared commits; maintains API consistency across platforms",
+          "check": "When adding/removing keys, verify POSIX module has parity; changes here often require parallel changes there"
+        },
+        {
+          "file": "readchar/key.py",
+          "shared_commits": 2,
+          "relation": "Main module importing these constants; 2 shared commits indicate it depends on this file's exports",
+          "check": "Ensure all modified constants are still importable from key.py; these are part of the public API"
+        }
+      ],
+      "semantic_overview": {
+        "tags": [
+          "keyboard",
+          "windows",
+          "scan-codes",
+          "platform-specific",
+          "key-mapping",
+          "constants"
+        ],
+        "entities": [
+          "Windows scan codes",
+          "keyboard keys",
+          "extended keys",
+          "function keys",
+          "cursor navigation",
+          "key aliases"
+        ],
+        "capabilities": [
+          "maps Windows scan code bytes to readchar key identifiers",
+          "provides Windows-specific keyboard constants for cursors, navigation, and function keys",
+          "defines two-byte escape sequences for extended keys per MSDN scan code tables",
+          "supplies convenient aliases (ENTER, DELETE) for common key names"
+        ]
+      },
+      "pitfalls": [
+        {
+          "description": "Removing or renaming ESC_2 or ENTER_2 without verifying they're not part of the public API",
+          "consequence": "External code depending on these constants breaks silently (0 internal refs masks external usage)",
+          "prevention": "Audit external usage before removal; check version history for when they were introduced"
+        },
+        {
+          "description": "Changing SUPR without updating DELETE alias, or renaming ENTER without checking _base_key.CR exists",
+          "consequence": "Aliases become inconsistent or fail to resolve; code importing these breaks",
+          "prevention": "Always update both sides of an alias; verify CR is imported from _base_key before refactoring ENTER"
+        },
+        {
+          "description": "Redefining a constant locally instead of importing from _base_key (creeping back duplication)",
+          "consequence": "Inconsistency between platform modules; maintenance burden increases; _posix_key diverges",
+          "prevention": "Keep using * import from _base_key; re-export shared constants by reference, not value"
+        },
+        {
+          "description": "Adding new constants without checking if POSIX module needs the same key",
+          "consequence": "API becomes platform-inconsistent; callers see different key sets on Windows vs. POSIX",
+          "prevention": "Consult _posix_key.py when adding keys; maintain API parity across platforms (5 shared commits show they co-evolve)"
+        }
+      ],
+      "reading_guide": {
+        "start": "Line 1 (import from _base_key) and lines 14–28 (the core constants); understand that * import provides CR for the ENTER alias",
+        "key": [
+          "BACKSPACE (14): exemplifies single-byte format, contrasts with two-byte extended keys",
+          "UP/DOWN/LEFT/RIGHT (17–20): primary cursor constants; canonical two-byte scan code format",
+          "SUPR (24): highest-usage constant; aliased by DELETE; changes here ripple to 4 files",
+          "ENTER (56): alias to imported CR; demonstrates import dependency and naming convention"
+        ],
+        "skip": "Lines 45–51 (ESC_2, ENTER_2, and comments about missing ALT/CTRL combinations); these document gaps and sources but don't affect core functionality"
+      }
+    },
+    "readchar/__init__.py": {
+      "path": "readchar/__init__.py",
+      "description": "This file is the package initialization point that conditionally imports platform-specific implementations (POSIX or Windows) based on sys.platform, then re-exports the public API: readchar, readkey, key, and config. It dynamically retrieves __version__ via importlib.metadata and raises NotImplementedError for unsupported platforms. The core design contract is the platform detection logic: using startswith() with a tuple for POSIX family matching (linux, darwin, freebsd, openbsd, android) and in-check for Windows variants (win32, cygwin)—each branch must have corresponding _posix_key/_posix_read or _win_key/_win_read modules. A historical issue (#87, commit 77c1ac5) required explicitly importing the key module to expose it in the public API.",
+      "edit_checklist": {
+        "tests_to_run": [
+          "pytest -q tests/linux/test_import.py",
+          "pytest -q tests/linux/test_keys.py",
+          "pytest -q tests/linux/test_readchar.py",
+          "pytest -q tests/linux/test_readkey.py"
+        ],
+        "data_constants": [
+          "__version__: dynamically retrieved via importlib.metadata, never hardcode",
+          "__all__: must equal [\"readchar\", \"readkey\", \"key\", \"config\"] and stay synchronized with actual imports",
+          "POSIX platforms: (\"linux\", \"darwin\", \"freebsd\", \"openbsd\", \"android\") matched via startswith()",
+          "Windows platforms: (\"win32\", \"cygwin\") matched via in-check"
+        ],
+        "warning": "Adding a platform requires ensuring its corresponding module pair (_posix_key/_posix_read or _win_key/_win_read) exists and is importable, else imports will fail; test on target platform."
+      },
+      "historical_insights": [
+        {
+          "category": "API",
+          "title": "Key module not publicly accessible (issue #87)",
+          "problem": "Users could not import key directly from readchar package",
+          "root_cause": "The key module was not re-exported in __init__.py",
+          "solution": "Explicitly imported key submodule into __init__ to expose it via readchar.key",
+          "commits": [
+            "77c1ac5"
+          ],
+          "constructs": [
+            "key"
+          ]
+        },
+        {
+          "category": "Performance",
+          "title": "Platform detection refactored to tuple-based startswith",
+          "problem": "Platform string matching was inefficient or verbose",
+          "root_cause": "Multiple separate platform checks or string operations",
+          "solution": "Refactored to use startswith() with a tuple of platform strings in one call",
+          "commits": [
+            "9bdb773"
+          ],
+          "constructs": []
+        },
+        {
+          "category": "Config",
+          "title": "Configuration support for interrupt behavior",
+          "problem": "No way for users to customize what raises Interrupt",
+          "root_cause": "Library behavior was not configurable",
+          "solution": "Introduced _config module and re-exported config in __all__",
+          "commits": [
+            "11c10b8"
+          ],
+          "constructs": [
+            "config"
+          ]
+        },
+        {
+          "category": "Config",
+          "title": "Platform support expansion: OpenBSD added",
+          "problem": "OpenBSD not in supported platform list",
+          "root_cause": "New platform adoption",
+          "solution": "Added \"openbsd\" to POSIX platform tuple",
+          "commits": [
+            "00cd65d"
+          ],
+          "constructs": []
+        },
+        {
+          "category": "Config",
+          "title": "Platform support expansion: Android added",
+          "problem": "Android/Termux not supported",
+          "root_cause": "Emerging platform for terminal applications",
+          "solution": "Added \"android\" to POSIX platform tuple",
+          "commits": [
+            "a9f2384"
+          ],
+          "constructs": []
+        }
+      ],
+      "key_constructs": [],
+      "tests": {
+        "files": [
+          "tests/linux/test_import.py",
+          "tests/linux/test_keys.py",
+          "tests/linux/test_readchar.py",
+          "tests/linux/test_readkey.py",
+          "tests/manual-test.py",
+          "tests/windows/test_import.py",
+          "tests/windows/test_keys.py",
+          "tests/windows/test_readchar.py",
+          "tests/windows/test_readkey.py"
+        ],
+        "functions": [
+          "test_CTRL_Characters",
+          "test_KeyboardInterrupt",
+          "test_UnicodeSurrogates",
+          "test_Unicode_Characters",
+          "test_character_length_3_exists",
+          "test_character_length_3_lenght",
+          "test_character_length_4_exists",
+          "test_character_length_4_lenght",
+          "test_character_length_5_exists",
+          "test_character_length_5_lenght",
+          "test_controlCharacters",
+          "test_cursorsKeys",
+          "test_defaultKeysExists",
+          "test_defaultKeysLength",
+          "test_functionKeys",
+          "test_keyImport",
+          "test_navigationKeys",
+          "test_printableCharacters",
+          "test_readcharImport",
+          "test_readkeyImport",
+          "test_singleCharacter",
+          "test_specialKeysExists",
+          "test_specialKeysLength"
+        ]
+      },
+      "related_files": [
+        {
+          "file": "setup.py",
+          "shared_commits": 10,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "readchar/key.py",
+          "shared_commits": 10,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "Makefile",
+          "shared_commits": 6,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "readchar/readchar.py",
+          "shared_commits": 5,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": ".travis.yml",
+          "shared_commits": 5,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "requirements.txt",
+          "shared_commits": 4,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "README.rst",
+          "shared_commits": 4,
+          "relation": "",
+          "check": ""
+        },
+        {
+          "file": "README.md",
+          "shared_commits": 3,
+          "relation": "",
+          "check": ""
+        }
+      ],
+      "semantic_overview": {
+        "tags": [
+          "platform-abstraction",
+          "package-initialization",
+          "cross-platform",
+          "conditional-imports",
+          "public-api"
+        ],
+        "entities": [
+          "platform identifier string",
+          "module pair (key + read functions)",
+          "public API exports",
+          "configuration system"
+        ],
+        "capabilities": [
+          "Detect operating system and select appropriate native implementation module",
+          "Re-export platform-specific readchar and readkey functions with unified API",
+          "Expose platform-specific key definitions and configuration options to users",
+          "Fail fast and clearly for unsupported platforms"
+        ]
+      },
+      "pitfalls": [
+        {
+          "description": "Adding a platform string to the conditional without ensuring the corresponding module pair (_posix_* or _win_*) exists",
+          "consequence": "ModuleNotFoundError at import time when package is loaded on that platform",
+          "prevention": "Verify both _posix_key and _posix_read (or _win_key and _win_read) are importable; test imports on the target platform"
+        },
+        {
+          "description": "Modifying __all__ without updating actual imports, or adding imports without updating __all__",
+          "consequence": "API contract breaks; users get AttributeError if __all__ lists something not imported, or miss available symbols",
+          "prevention": "Keep __all__ and the conditional import blocks exactly synchronized; update both together in same commit"
+        },
+        {
+          "description": "Changing platform matching from startswith() with tuple to separate if/elif statements for POSIX platforms",
+          "consequence": "Code becomes less maintainable and slower; loses efficiency gain from 9bdb773",
+          "prevention": "Preserve tuple-based startswith() pattern for any multi-platform family matching"
+        },
+        {
+          "description": "Inconsistently checking platform strings (e.g., switching POSIX check to use 'in' instead of 'startswith')",
+          "consequence": "Platform substring matching may fail silently (e.g., 'linux2' wouldn't match 'linux' with 'in' check)",
+          "prevention": "Use startswith() for multi-platform checks; use 'in' only for exact matches like Windows variants"
+        }
+      ],
+      "reading_guide": {
+        "start": "The platform detection conditional (if/elif/else checking sys.platform)",
+        "key": [
+          "platform detection: startswith() tuple for POSIX family, 'in' check for Windows—both patterns matter for correctness",
+          "__all__ and imports: must stay synchronized or API breaks",
+          "NotImplementedError: ensures unsupported platforms fail early with clear message"
+        ],
+        "skip": "The implementations inside _posix_read, _posix_key, _win_read, _win_key are in their own modules; this file just selects and re-exports them"
+      }
+    }
+  },
+  "meta": {
+    "source": "/tmp/testrepo",
+    "files_analyzed": 6,
+    "total_source_files": 8,
+    "commits_mined": 251
+  }
+}

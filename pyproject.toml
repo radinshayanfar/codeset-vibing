@@ -1,0 +1,16 @@
+[project]
+name = "codeset-vibing"
+version = "0.1.0"
+description = "Mine a Git repo's history, AST, tests, and co-change patterns into AGENTS.md + a per-file knowledge base for AI coding agents."
+requires-python = ">=3.10"
+dependencies = []  # stdlib only; relies on the `git` and `claude` CLIs at runtime
+
+[project.scripts]
+codeset = "codeset.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["codeset", "codeset.extract", "codeset.synth"]

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+out/
+.codeset/
+*.egg-info/
+build/
+dist/
+
+# Local session config (not part of the project); example outputs keep their nested .claude/docs
+/.claude/
